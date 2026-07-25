@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NorthPeak Digital — Web builds that hold their altitude</title>
+<meta name="description" content="NorthPeak Digital builds fast, dependable websites for growing brands. Strategy, design, and development in one climb.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0B1B2B;
+    --navy-2:#132A40;
+    --ice:#EAF3F7;
+    --white:#FFFFFF;
+    --glacier:#4FA8D8;
+    --glacier-ink:#186082;
+    --sunrise:#FF7A45;
+    --sunrise-ink:#C4440A;
+    --slate:#5C6B7A;
+    --slate-light:#A3B4C0;
+    --line:rgba(255,255,255,0.12);
+    --line-dark:rgba(11,27,43,0.1);
+    --radius:4px;
+    --max:1180px;
+    --ease:cubic-bezier(.2,.8,.2,1);
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:var(--font-body);
+    color:var(--navy);
+    background:var(--white);
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%; display:block;}
+  a{color:inherit;}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 24px;}
+  h1,h2,h3{font-family:var(--font-display); font-weight:600; line-height:1.1; letter-spacing:-0.01em;}
+  .eyebrow{
+    font-family:var(--font-mono); font-size:0.72rem; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--glacier-ink); display:flex; align-items:center; gap:10px; margin-bottom:14px;
+  }
+  .eyebrow::before{content:""; width:22px; height:1px; background:currentColor;}
+  .hero .eyebrow, .contact .eyebrow{color:var(--glacier);}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-family:var(--font-body); font-weight:600; font-size:0.95rem;
+    padding:14px 26px; border-radius:var(--radius); border:1px solid transparent;
+    cursor:pointer; text-decoration:none; transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:focus-visible{outline:2px solid var(--sunrise); outline-offset:3px;}
+  .btn-primary{background:var(--sunrise-ink); color:var(--white);}
+  .btn-primary:hover{transform:translateY(-2px); box-shadow:0 10px 24px rgba(196,68,10,0.35);}
+  .btn-ghost{background:transparent; border-color:var(--line); color:var(--white);}
+  .btn-ghost:hover{border-color:var(--glacier); color:var(--glacier);}
+
+  /* ALTITUDE PROGRESS BAR — fills as you descend the page, summit to basecamp */
+  .progress-track{position:fixed; top:0; left:0; width:100%; height:3px; z-index:60; background:rgba(255,255,255,0.08);}
+  .progress-fill{height:100%; width:0%; background:linear-gradient(90deg, var(--glacier), var(--sunrise)); transition:width .08s linear;}
+
+  /* Subtle film-grain overlay for a less "flat CSS" feel — fixed, ultra low opacity, never intercepts clicks */
+  .grain{
+    position:fixed; inset:0; z-index:58; pointer-events:none; opacity:0.035; mix-blend-mode:overlay;
+  }
+
+  /* Fixed parallax mountain silhouettes behind the whole page — reinforces the climb concept past the hero */
+  .range{position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none;}
+  .range svg{position:absolute; bottom:0; left:50%; width:max(1600px, 160%); height:auto; transform:translateX(-50%);}
+  .range .r1{opacity:0.05; fill:var(--navy-2);}
+  .range .r2{opacity:0.04; fill:var(--glacier);}
+  .range .r3{opacity:0.03; fill:var(--navy);}
+
+  /* Section progress rail — desktop-only trail markers showing where you are on the climb */
+  .rail{
+    position:fixed; right:26px; top:50%; transform:translateY(-50%); z-index:55;
+    display:none; flex-direction:column; gap:18px; align-items:flex-end;
+  }
+  @media(min-width:1024px){ .rail{display:flex;} }
+  .rail-item{display:flex; align-items:center; gap:10px; background:none; border:none; cursor:pointer; padding:0;}
+  .rail-label{
+    font-family:var(--font-mono); font-size:0.68rem; letter-spacing:0.04em; color:var(--slate);
+    opacity:0; transform:translateX(6px); transition:opacity .2s var(--ease), transform .2s var(--ease);
+    white-space:nowrap; background:var(--white); padding:3px 8px; border-radius:3px; border:1px solid var(--line-dark);
+  }
+  .rail-item:hover .rail-label, .rail-item:focus-visible .rail-label{opacity:1; transform:translateX(0);}
+  .rail-dot{width:8px; height:8px; border-radius:50%; background:var(--line-dark); border:1px solid var(--slate); transition:all .25s var(--ease); flex-shrink:0;}
+  .rail-item.active .rail-dot{background:var(--sunrise); border-color:var(--sunrise); box-shadow:0 0 0 4px rgba(255,122,69,0.18); transform:scale(1.15);}
+  .rail-item.active .rail-label{color:var(--sunrise-ink); font-weight:600;}
+  /* On dark sections (hero, contact) the rail needs light-friendly styling — handled via body scroll state class */
+  body.on-dark .rail-label{background:var(--navy-2); color:var(--slate-light); border-color:var(--line);}
+  body.on-dark .rail-item.active .rail-label{color:var(--glacier);}
+
+  /* BACK TO SUMMIT — appears after scrolling, returns to top */
+  .to-top{
+    position:fixed; right:20px; bottom:20px; z-index:55; width:46px; height:46px; border-radius:50%;
+    background:var(--navy); border:1px solid var(--line); color:var(--white); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none; transform:translateY(10px) scale(.9);
+    transition:opacity .25s var(--ease), transform .25s var(--ease), border-color .2s ease;
+    box-shadow:0 10px 24px rgba(11,27,43,0.25);
+  }
+  .to-top.visible{opacity:1; pointer-events:auto; transform:translateY(0) scale(1);}
+  .to-top:hover{border-color:var(--glacier);}
+  .to-top svg{width:18px; height:18px;}
+  .to-top:focus-visible{outline:2px solid var(--sunrise); outline-offset:3px;}
+  @media(min-width:768px){ .to-top{right:28px; bottom:28px;} }
+
+  /* Mobile menu backdrop */
+  .mobile-backdrop{
+    position:fixed; inset:0; background:rgba(4,12,20,0.55); z-index:49;
+    opacity:0; pointer-events:none; transition:opacity .28s var(--ease);
+  }
+  .mobile-backdrop.open{opacity:1; pointer-events:auto;}
+  @media(min-width:768px){ .mobile-backdrop{display:none;} }
+
+  /* NAV */
+  header{
+    position:sticky; top:0; z-index:50; background:rgba(11,27,43,0.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  nav{display:flex; align-items:center; justify-content:space-between; padding:18px 0; color:var(--white);}
+  .logo{font-family:var(--font-display); font-weight:700; font-size:1.15rem; letter-spacing:-0.02em; display:flex; align-items:center; gap:8px; text-decoration:none;}
+  .logo svg{width:20px; height:20px;}
+  .nav-links{display:none; gap:32px; font-size:0.92rem; font-weight:500; list-style:none;}
+  .nav-links a{opacity:0.85; text-decoration:none; position:relative; padding:4px 0;}
+  .nav-links a:hover{opacity:1; color:var(--glacier);}
+  .nav-links a::after{content:""; position:absolute; left:0; bottom:-2px; width:0; height:1px; background:var(--glacier); transition:width .2s var(--ease);}
+  .nav-links a:hover::after{width:100%;}
+  .nav-cta{display:none;}
+  .nav-toggle{
+    display:inline-flex; flex-direction:column; justify-content:center; gap:5px;
+    width:38px; height:38px; background:transparent; border:1px solid var(--line); border-radius:var(--radius);
+    cursor:pointer; padding:0; align-items:center;
+  }
+  .nav-toggle span{width:16px; height:1.5px; background:var(--white); transition:transform .2s var(--ease), opacity .2s var(--ease);}
+  .nav-toggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6.5px) rotate(45deg);}
+  .nav-toggle[aria-expanded="true"] span:nth-child(2){opacity:0;}
+  .nav-toggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-6.5px) rotate(-45deg);}
+  .mobile-panel{
+    max-height:0; overflow:hidden; background:var(--navy-2); border-bottom:1px solid transparent;
+    transition:max-height .28s var(--ease), border-color .28s var(--ease);
+  }
+  .mobile-panel.open{max-height:340px; border-color:var(--line);}
+  .mobile-panel ul{list-style:none; display:flex; flex-direction:column; padding:8px 24px 20px;}
+  .mobile-panel a{display:block; padding:12px 0; color:var(--white); text-decoration:none; font-size:1rem; border-top:1px solid var(--line);}
+  .mobile-panel li:last-child{padding-top:6px;}
+  .mobile-panel a.btn{display:inline-flex; margin-top:2px; width:100%; border-top:none; padding:14px 26px; color:var(--white);}
+  @media(min-width:768px){
+    .nav-links{display:flex;}
+    .nav-cta{display:inline-flex;}
+    .nav-toggle{display:none;}
+    .mobile-panel{display:none;}
+  }
+
+  /* HERO */
+  .hero{
+    background:
+      radial-gradient(1px 1px at 12px 12px, rgba(255,255,255,0.06) 1px, transparent 0) 0 0/28px 28px,
+      radial-gradient(120% 140% at 15% -10%, var(--navy-2) 0%, var(--navy) 60%);
+    color:var(--white); position:relative; overflow:hidden;
+    padding:56px 0 0;
+  }
+  @media(min-width:768px){ .hero{padding-top:76px;} }
+  .hero-inner{position:relative; z-index:2; padding-bottom:36px;}
+  .hero h1{font-size:clamp(2.1rem, 7vw, 4rem); max-width:16ch;}
+  .hero h1 em{font-style:normal; color:var(--glacier);}
+  .hero p.lead{font-size:clamp(1rem,2vw,1.15rem); color:var(--slate-light); max-width:46ch; margin:18px 0 30px;}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:14px;}
+  .hero-actions .btn{width:100%;}
+  @media(min-width:480px){ .hero-actions .btn{width:auto;} }
+  .hero-stats{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:44px; border-top:1px solid var(--line); padding-top:22px;}
+  @media(min-width:480px){ .hero-stats{gap:20px; margin-top:56px;} }
+  .hero-stats div span{display:block; font-family:var(--font-mono); font-size:clamp(1.1rem,4vw,1.4rem); color:var(--glacier);}
+  .hero-stats div small{font-size:0.7rem; color:var(--slate-light); text-transform:uppercase; letter-spacing:0.06em; line-height:1.3;}
+  @media(min-width:480px){ .hero-stats div small{font-size:0.75rem; letter-spacing:0.08em;} }
+
+  /* Elevation line — signature element */
+  .elevation{width:100%; height:clamp(52px, 13vw, 90px); display:block;}
+  .elevation path.fill{fill:url(#elevGrad);}
+  .elevation path.line{
+    fill:none; stroke:var(--glacier); stroke-width:2; vector-effect:non-scaling-stroke;
+    stroke-dasharray:1600; stroke-dashoffset:1600; animation:drawLine 2.2s var(--ease) .3s forwards;
+  }
+  .elevation circle{
+    fill:var(--sunrise); stroke:var(--navy); stroke-width:2; vector-effect:non-scaling-stroke;
+    opacity:0; transform-origin:1180px 4px; animation:popIn .4s var(--ease) 2.3s forwards;
+  }
+  @keyframes drawLine{ to{ stroke-dashoffset:0; } }
+  @keyframes popIn{ from{ opacity:0; transform:scale(0);} to{ opacity:1; transform:scale(1);} }
+  @media (prefers-reduced-motion: reduce){
+    .elevation path.line{animation:none; stroke-dashoffset:0;}
+    .elevation circle{animation:none; opacity:1;}
+  }
+
+  section{padding:56px 0;}
+  @media(min-width:768px){ section{padding:88px 0;} }
+  .section-head{max-width:640px; margin-bottom:36px;}
+  @media(min-width:768px){ .section-head{margin-bottom:48px;} }
+  .section-head h2{font-size:clamp(1.6rem,3.4vw,2.4rem);}
+  .section-head p{color:var(--slate); margin-top:14px; font-size:1.02rem;}
+
+  /* SERVICES */
+  .services-grid{display:grid; grid-template-columns:1fr; gap:1px; background:var(--line-dark); border:1px solid var(--line-dark);}
+  .service-card{background:var(--white); padding:32px 28px; transition:background .2s var(--ease), transform .2s var(--ease); position:relative;}
+  .service-card:hover{background:var(--ice); transform:translateY(-3px);}
+  .service-card .num{font-family:var(--font-mono); font-size:0.78rem; color:var(--glacier-ink);}
+  .service-card h3{font-size:1.15rem; margin:14px 0 10px;}
+  .service-card p{color:var(--slate); font-size:0.95rem;}
+  @media(min-width:640px){ .services-grid{grid-template-columns:1fr 1fr;} }
+  @media(min-width:1024px){ .services-grid{grid-template-columns:repeat(3,1fr);} }
+
+  /* RESULTS */
+  .results{background:var(--ice);}
+  .results-grid{display:grid; grid-template-columns:1fr; gap:24px;}
+  @media(min-width:768px){ .results-grid{grid-template-columns:repeat(3,1fr);} }
+  .result-card{background:var(--white); border:1px solid var(--line-dark); border-radius:var(--radius); padding:28px; transition:box-shadow .2s var(--ease), transform .2s var(--ease);}
+  .result-card:hover{box-shadow:0 16px 32px rgba(11,27,43,0.08); transform:translateY(-3px);}
+  .result-card .quote{font-family:var(--font-display); font-size:1.05rem; margin-bottom:18px;}
+  .result-card .who{font-size:0.85rem; color:var(--slate); font-family:var(--font-mono);}
+  .result-card .lift{display:inline-block; margin-top:16px; font-family:var(--font-mono); font-size:0.8rem; background:rgba(24,96,130,0.08); color:var(--glacier-ink); padding:5px 10px; border-radius:3px;}
+
+  /* PRICING */
+  .pricing-grid{display:grid; grid-template-columns:1fr; gap:20px;}
+  @media(min-width:768px){ .pricing-grid{grid-template-columns:repeat(3,1fr); align-items:end;} }
+  .price-card{border:1px solid var(--line-dark); border-radius:var(--radius); padding:32px 26px; position:relative; transition:transform .2s var(--ease), box-shadow .2s var(--ease);}
+  .price-card:hover{transform:translateY(-4px); box-shadow:0 20px 36px rgba(11,27,43,0.1);}
+  .price-card.featured{border-color:var(--sunrise); box-shadow:0 20px 40px rgba(255,122,69,0.12); order:-1;}
+  .price-card.featured:hover{box-shadow:0 24px 44px rgba(255,122,69,0.18);}
+  @media(min-width:768px){ .price-card.featured{order:0;} }
+  .price-card .peak{width:100%; height:34px; margin-bottom:18px;}
+  .price-tier{font-family:var(--font-mono); font-size:0.75rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--slate);}
+  .price-card.featured .price-tier{color:var(--sunrise-ink);}
+  .price-amount{font-family:var(--font-display); font-size:2.1rem; margin:10px 0 4px;}
+  .price-amount small{font-size:0.95rem; color:var(--slate); font-weight:500;}
+  .price-desc{color:var(--slate); font-size:0.9rem; margin-bottom:20px;}
+  .price-list{list-style:none; margin:0 0 26px; font-size:0.92rem;}
+  .price-list li{padding:9px 0; border-top:1px solid var(--line-dark); display:flex; gap:10px;}
+  .price-list li::before{content:"—"; color:var(--glacier-ink);}
+  .price-card .btn{width:100%;}
+  .price-card .btn-outline{background:transparent; color:var(--navy); border:1px solid var(--line-dark);}
+  .price-card.featured .btn-primary{background:var(--sunrise);}
+
+  /* CONTACT */
+  .contact{background:var(--navy); color:var(--white);}
+  .contact-grid{display:grid; grid-template-columns:1fr; gap:44px;}
+  @media(min-width:900px){ .contact-grid{grid-template-columns:0.9fr 1.1fr;} }
+  .contact-copy p{color:var(--slate-light); margin-top:16px; max-width:40ch;}
+  .contact-meta{margin-top:32px; font-family:var(--font-mono); font-size:0.85rem; color:var(--slate-light); display:flex; flex-direction:column; gap:8px;}
+  form{display:grid; gap:16px;}
+  .field{display:grid; gap:6px;}
+  label{font-size:0.82rem; font-weight:500; color:var(--slate-light);}
+  input, select, textarea{
+    background:rgba(255,255,255,0.04); border:1px solid var(--line); border-radius:var(--radius);
+    padding:13px 14px; color:var(--white); font-family:var(--font-body); font-size:0.95rem; width:100%;
+  }
+  input::placeholder, textarea::placeholder{color:var(--slate-light);}
+  input:focus, select:focus, textarea:focus{outline:none; border-color:var(--glacier); background:rgba(79,168,216,0.06);}
+  .field .error{font-size:0.78rem; color:var(--sunrise); min-height:16px; display:none;}
+  .field.invalid input, .field.invalid textarea, .field.invalid select{border-color:var(--sunrise);}
+  .field.invalid .error{display:block;}
+  .row-2{display:grid; grid-template-columns:1fr; gap:16px;}
+  @media(min-width:520px){ .row-2{grid-template-columns:1fr 1fr;} }
+  .form-note{font-size:0.8rem; color:var(--slate-light); margin-top:2px;}
+  #formStatus{font-size:0.9rem; margin-top:4px; min-height:20px; display:flex; align-items:center; gap:8px;}
+  #formStatus.success{color:#7CD9A5;}
+  .flag-icon{width:0; height:18px; opacity:0; transform:scale(0.4) rotate(-15deg); transform-origin:0% 100%;}
+  #formStatus.success .flag-icon{width:18px; opacity:1; transform:scale(1) rotate(0deg); transition:width .25s var(--ease) .1s, opacity .25s var(--ease) .1s, transform .45s cubic-bezier(.34,1.56,.64,1) .1s;}
+  @media (prefers-reduced-motion: reduce){
+    .flag-icon{transition:none !important;}
+  }
+
+  footer{background:var(--navy); border-top:1px solid var(--line); color:var(--slate-light); padding:28px 0;}
+  .footer-inner{display:flex; flex-direction:column; gap:10px; font-size:0.85rem;}
+  @media(min-width:640px){ .footer-inner{flex-direction:row; justify-content:space-between; align-items:center;} }
+  .footer-inner a{color:var(--glacier); text-decoration:none;}
+  .footer-inner a:hover{text-decoration:underline;}
+
+  .reveal{opacity:0; transform:translateY(16px); transition:opacity .55s var(--ease), transform .55s var(--ease);}
+  .reveal.in-view{opacity:1; transform:translateY(0);}
+  /* Staggered entrance so grids feel choreographed rather than flashing in together */
+  .services-grid .reveal:nth-child(1){transition-delay:0ms;}
+  .services-grid .reveal:nth-child(2){transition-delay:70ms;}
+  .services-grid .reveal:nth-child(3){transition-delay:140ms;}
+  .services-grid .reveal:nth-child(4){transition-delay:210ms;}
+  .services-grid .reveal:nth-child(5){transition-delay:280ms;}
+  .services-grid .reveal:nth-child(6){transition-delay:350ms;}
+  .results-grid .reveal:nth-child(1){transition-delay:0ms;}
+  .results-grid .reveal:nth-child(2){transition-delay:100ms;}
+  .results-grid .reveal:nth-child(3){transition-delay:200ms;}
+  .pricing-grid .reveal:nth-child(1){transition-delay:0ms;}
+  .pricing-grid .reveal:nth-child(2){transition-delay:100ms;}
+  .pricing-grid .reveal:nth-child(3){transition-delay:200ms;}
+
+  /* Touch feedback for devices without hover — a quick press-down instead of a hover state */
+  @media (hover:none){
+    .btn:active{transform:scale(0.96);}
+    .service-card:active, .result-card:active, .price-card:active{transform:scale(0.98); transition:transform .12s ease;}
+  }
+
+  .logo-mark{display:inline-flex; transition:transform .6s cubic-bezier(.34,1.56,.64,1); transform-style:preserve-3d;}
+  .logo:hover .logo-mark, .logo:focus-visible .logo-mark{transform:perspective(200px) rotateY(28deg) rotateX(8deg);}
+
+  .elevation-layer{transition:transform .25s var(--ease);}
+
+  /* Custom cursor — only ever activated by JS on devices with a real mouse */
+  html.custom-cursor, html.custom-cursor body{cursor:none;}
+  html.custom-cursor input, html.custom-cursor textarea, html.custom-cursor select{cursor:text;}
+  html.custom-cursor select{cursor:pointer;}
+  .cursor-dot, .cursor-compass, .cursor-alt{
+    position:fixed; top:0; left:0; pointer-events:none; z-index:9999;
+    opacity:0; will-change:transform, opacity;
+  }
+  html.custom-cursor .cursor-dot, html.custom-cursor .cursor-compass, html.custom-cursor .cursor-alt{opacity:1;}
+  .cursor-dot{width:6px; height:6px; border-radius:50%; background:var(--sunrise); transform:translate(-50%,-50%);}
+  .cursor-compass{
+    width:34px; height:34px; transform:translate(-50%,-50%) rotate(0deg);
+    transition:width .22s var(--ease), height .22s var(--ease), opacity .2s var(--ease);
+  }
+  .cursor-compass svg{width:100%; height:100%; display:block; overflow:visible;}
+  .cursor-compass circle.ring{fill:none; stroke:var(--glacier); stroke-width:1.3; opacity:0.75;}
+  .cursor-compass path.needle{fill:var(--sunrise);}
+  .cursor-compass.cursor-hover{width:46px; height:46px;}
+  .cursor-compass.cursor-hover circle.ring{stroke:var(--sunrise);}
+  .cursor-alt{
+    font-family:var(--font-mono); font-size:0.66rem; letter-spacing:0.04em; color:var(--navy);
+    background:var(--white); border:1px solid var(--line-dark); border-radius:3px; padding:2px 6px;
+    white-space:nowrap; transition:opacity .2s var(--ease);
+  }
+  html.custom-cursor .cursor-dot.cursor-hidden, html.custom-cursor .cursor-compass.cursor-hidden, html.custom-cursor .cursor-alt.cursor-hidden{opacity:0;}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    .btn-primary:hover{transform:none;}
+    .reveal{opacity:1; transform:none; transition:none;}
+    .logo-mark{transition:none;}
+    .logo:hover .logo-mark{transform:none;}
+    .elevation-layer{transition:none;}
+    .range svg{transform:translateX(-50%) !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
+<div class="cursor-compass" id="cursorCompass" aria-hidden="true">
+  <svg viewBox="0 0 34 34">
+    <circle class="ring" cx="17" cy="17" r="15"/>
+    <path class="needle" d="M17,4 L20,17 L17,15 L14,17 Z"/>
+  </svg>
+</div>
+<div class="cursor-alt" id="cursorAlt" aria-hidden="true">4,200 m</div>
+
+<svg class="grain" aria-hidden="true">
+  <filter id="grainFilter"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/></filter>
+  <rect width="100%" height="100%" filter="url(#grainFilter)"/>
+</svg>
+
+<div class="range" aria-hidden="true">
+  <svg class="r1" viewBox="0 0 1600 500" preserveAspectRatio="none"><path d="M0,500 L0,320 L140,180 L260,260 L420,80 L560,220 L720,60 L880,240 L1040,120 L1220,280 L1380,140 L1600,320 L1600,500 Z"/></svg>
+  <svg class="r2" viewBox="0 0 1600 500" preserveAspectRatio="none" style="bottom:-40px"><path d="M0,500 L0,380 L180,260 L340,340 L500,200 L660,320 L840,160 L1000,300 L1180,200 L1360,360 L1600,280 L1600,500 Z"/></svg>
+  <svg class="r3" viewBox="0 0 1600 500" preserveAspectRatio="none" style="bottom:-80px"><path d="M0,500 L0,420 L220,340 L400,400 L620,300 L800,400 L1020,280 L1240,400 L1440,320 L1600,400 L1600,500 Z"/></svg>
+</div>
+
+<nav class="rail" aria-label="Section progress">
+  <button class="rail-item" data-target="#services" aria-label="Jump to Services">
+    <span class="rail-label">Services · 3,200m</span><span class="rail-dot"></span>
+  </button>
+  <button class="rail-item" data-target="#results" aria-label="Jump to Results">
+    <span class="rail-label">Results · 2,100m</span><span class="rail-dot"></span>
+  </button>
+  <button class="rail-item" data-target="#pricing" aria-label="Jump to Pricing">
+    <span class="rail-label">Pricing · 900m</span><span class="rail-dot"></span>
+  </button>
+  <button class="rail-item" data-target="#contact" aria-label="Jump to Contact">
+    <span class="rail-label">Basecamp · 0m</span><span class="rail-dot"></span>
+  </button>
+</nav>
+
+<div class="progress-track" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+<div class="mobile-backdrop" id="mobileBackdrop"></div>
+
+<header>
+  <nav class="wrap">
+    <a href="#" class="logo" aria-label="NorthPeak Digital, back to top">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19L9 6l4 7 2-3 7 9H2z" fill="#4FA8D8"/></svg></span>
+      NorthPeak
+    </a>
+    <ul class="nav-links">
+      <li><a href="#services">Services</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <a href="#contact" class="btn btn-primary nav-cta">Start a project</a>
+    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mobilePanel" aria-label="Open menu">
+      <span></span><span></span><span></span>
+    </button>
+  </nav>
+  <div class="mobile-panel" id="mobilePanel">
+    <ul>
+      <li><a href="#services">Services</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#contact">Contact</a></li>
+      <li><a href="#contact" class="btn btn-primary">Start a project</a></li>
+    </ul>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div class="eyebrow">Web design &amp; development studio</div>
+    <h1>Websites that hold their <em>altitude</em> under real traffic.</h1>
+    <p class="lead">NorthPeak Digital plans, designs, and builds websites for growing brands — fast to load, easy to run, and built to survive the climb past launch day.</p>
+    <div class="hero-actions">
+      <a href="#contact" class="btn btn-primary">Start a project</a>
+      <a href="#services" class="btn btn-ghost">See what we build</a>
+    </div>
+    <div class="hero-stats">
+      <div><span data-count data-target="1.2" data-decimals="1" data-suffix="s">0.0s</span><small>Median load time</small></div>
+      <div><span data-count data-target="96" data-suffix="">0</span><small>Avg. Lighthouse score</small></div>
+      <div><span data-count data-target="40" data-suffix="+">0</span><small>Sites shipped</small></div>
+    </div>
+  </div>
+  <svg class="elevation elevation-layer" viewBox="0 0 1180 90" preserveAspectRatio="none" role="img" aria-label="Rising performance line">
+    <defs>
+      <linearGradient id="elevGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#4FA8D8" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#4FA8D8" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path class="fill" d="M0,80 L120,60 L260,68 L400,30 L560,45 L720,15 L900,28 L1180,4 L1180,90 L0,90 Z"/>
+    <path class="line" d="M0,80 L120,60 L260,68 L400,30 L560,45 L720,15 L900,28 L1180,4"/>
+    <circle cx="1180" cy="4" r="6"/>
+  </svg>
+</section>
+
+<section id="services">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Services</div>
+      <h2>Six ways we get a site to the summit</h2>
+      <p>From first sketch to the day it needs to survive a traffic spike — pick what you need, or hand us the whole climb.</p>
+    </div>
+    <div class="services-grid">
+      <article class="service-card"><div class="num">01</div><h3>Site strategy</h3><p>Sitemaps, content plans, and a build roadmap grounded in what your customers actually search for.</p></article>
+      <article class="service-card"><div class="num">02</div><h3>UI design</h3><p>Custom interface design in Figma — responsive from the first frame, not adapted after the fact.</p></article>
+      <article class="service-card"><div class="num">03</div><h3>Front-end build</h3><p>Hand-written, semantic HTML/CSS/JS or your framework of choice. No page-builder bloat.</p></article>
+      <article class="service-card"><div class="num">04</div><h3>Performance tuning</h3><p>Image, script, and font optimization so your site loads fast on a mid-range phone, not just a demo laptop.</p></article>
+      <article class="service-card"><div class="num">05</div><h3>CMS &amp; handoff</h3><p>Wired into a CMS your team can actually edit, with docs so you're never stuck waiting on us.</p></article>
+      <article class="service-card"><div class="num">06</div><h3>Care &amp; monitoring</h3><p>Uptime and speed monitoring after launch, with a monthly report and a fix before you notice a problem.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="results">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Results</div>
+      <h2>What clients notice first</h2>
+    </div>
+    <div class="results-grid">
+      <div class="result-card">
+        <p class="quote">"Our checkout page went from a 6-second load to under 2. Cart abandonment dropped the same week."</p>
+        <p class="who">— Founder, DTC skincare brand</p>
+        <span class="lift">↑ 23% conversion</span>
+      </div>
+      <div class="result-card">
+        <p class="quote">"They rebuilt our site in three weeks and it still hasn't gone down once, even during our biggest sale."</p>
+        <p class="who">— Ops lead, home goods retailer</p>
+        <span class="lift">100% uptime, 6 months</span>
+      </div>
+      <div class="result-card">
+        <p class="quote">"First agency that explained every decision in plain English instead of jargon. We actually understand our own site now."</p>
+        <p class="who">— Marketing manager, B2B SaaS</p>
+        <span class="lift">96 Lighthouse score</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="eyebrow">Pricing</div>
+      <h2>Three ways up the mountain</h2>
+      <p>Fixed-scope pricing. No hourly surprises. Every tier includes performance tuning and a 30-day fix window after launch.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <svg class="peak" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0,38 L40,20 L70,30 L110,8 L150,24 L200,38" fill="none" stroke="#8FA0AC" stroke-width="2"/></svg>
+        <div class="price-tier">Basecamp</div>
+        <div class="price-amount">$1,900</div>
+        <p class="price-desc">A focused one-page site for a launch, event, or campaign.</p>
+        <ul class="price-list">
+          <li>Up to 5 sections</li>
+          <li>Mobile-first responsive build</li>
+          <li>Contact form + basic SEO</li>
+          <li>7-day delivery</li>
+        </ul>
+        <a href="#contact" class="btn btn-outline">Get started</a>
+      </div>
+      <div class="price-card featured">
+        <svg class="peak" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0,38 L40,26 L70,10 L110,2 L150,16 L200,38" fill="none" stroke="#FF7A45" stroke-width="2.5"/></svg>
+        <div class="price-tier">Ascent — most popular</div>
+        <div class="price-amount">$4,500</div>
+        <p class="price-desc">A full multi-page site with CMS, built to grow with you.</p>
+        <ul class="price-list">
+          <li>Up to 8 pages</li>
+          <li>CMS setup &amp; team training</li>
+          <li>Performance tuning to 90+ Lighthouse</li>
+          <li>3-week delivery</li>
+        </ul>
+        <a href="#contact" class="btn btn-primary">Get started</a>
+      </div>
+      <div class="price-card">
+        <svg class="peak" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0,38 L30,22 L60,28 L90,6 L120,18 L150,4 L200,20" fill="none" stroke="#8FA0AC" stroke-width="2"/></svg>
+        <div class="price-tier">Summit</div>
+        <div class="price-amount">Custom</div>
+        <p class="price-desc">Complex builds — e-commerce, integrations, or ongoing product work.</p>
+        <ul class="price-list">
+          <li>Unlimited pages &amp; custom features</li>
+          <li>Dedicated dev + design team</li>
+          <li>Monthly care &amp; monitoring plan</li>
+          <li>Scoped timeline</li>
+        </ul>
+        <a href="#contact" class="btn btn-outline">Talk to us</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="contact">
+  <div class="wrap contact-grid">
+    <div class="contact-copy">
+      <div class="eyebrow">Contact</div>
+      <h2>Tell us where you're headed</h2>
+      <p>Send a few details and we'll reply within one business day with next steps and a rough timeline.</p>
+      <div class="contact-meta">
+        <span>hello@northpeakdigital.co</span>
+        <span>Mon–Fri, 9am–6pm ET</span>
+      </div>
+    </div>
+    <form id="contactForm" novalidate>
+      <div class="row-2">
+        <div class="field" data-field="name">
+          <label for="name">Full name</label>
+          <input type="text" id="name" name="name" placeholder="Jordan Lee" required>
+          <span class="error">Please enter your name.</span>
+        </div>
+        <div class="field" data-field="email">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" placeholder="jordan@company.com" required>
+          <span class="error">Please enter a valid email address.</span>
+        </div>
+      </div>
+      <div class="field" data-field="company">
+        <label for="company">Company / project name</label>
+        <input type="text" id="company" name="company" placeholder="Harvest & Co">
+      </div>
+      <div class="field" data-field="budget">
+        <label for="budget">Estimated budget</label>
+        <select id="budget" name="budget" required>
+          <option value="" disabled selected>Select a range</option>
+          <option>Under $2,000</option>
+          <option>$2,000 – $5,000</option>
+          <option>$5,000 – $10,000</option>
+          <option>$10,000+</option>
+        </select>
+        <span class="error">Please select a budget range.</span>
+      </div>
+      <div class="field" data-field="message">
+        <label for="message">What are you building?</label>
+        <textarea id="message" name="message" rows="4" placeholder="A few sentences about the project and your timeline." required></textarea>
+        <span class="error">Please add a short project description (min. 10 characters).</span>
+      </div>
+      <button type="submit" class="btn btn-primary">Send project details</button>
+      <p id="formStatus" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<button class="to-top" id="toTop" aria-label="Back to top">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>
+  </svg>
+</button>
+
+<footer>
+  <div class="wrap footer-inner">
+    <span>© 2026 NorthPeak Digital. All rights reserved.</span>
+    <span>Built for <a href="https://digitalheroesco.com" target="_blank" rel="noopener">Digital Heroes Training Task</a></span>
+  </div>
+</footer>
+
+<script>
+  // Lightweight client-side validation — no external libraries.
+  const form = document.getElementById('contactForm');
+  const status = document.getElementById('formStatus');
+
+  function setError(fieldEl, show){
+    fieldEl.classList.toggle('invalid', show);
+  }
+
+  function validate(){
+    let valid = true;
+
+    const name = form.name;
+    setError(name.closest('.field'), name.value.trim().length === 0);
+    if(name.value.trim().length === 0) valid = false;
+
+    const email = form.email;
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    setError(email.closest('.field'), !emailOk);
+    if(!emailOk) valid = false;
+
+    const budget = form.budget;
+    setError(budget.closest('.field'), budget.value === "");
+    if(budget.value === "") valid = false;
+
+    const message = form.message;
+    setError(message.closest('.field'), message.value.trim().length < 10);
+    if(message.value.trim().length < 10) valid = false;
+
+    return valid;
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if(validate()){
+      status.innerHTML = '<svg class="flag-icon" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1v16" stroke="#7CD9A5" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M2 2h11l-3 3.5L13 9H2z" fill="#7CD9A5"/></svg><span>Summit reached — your project details were sent. We\'ll reply within one business day.</span>';
+      status.className = 'success';
+      form.reset();
+    } else {
+      status.textContent = "Please fix the highlighted fields above.";
+      status.className = '';
+    }
+  });
+
+  // Clear error state as the person fixes a field (better UX, no extra dependency)
+  form.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('input', () => el.closest('.field').classList.remove('invalid'));
+  });
+
+  // Mobile nav toggle
+  const navToggle = document.getElementById('navToggle');
+  const mobilePanel = document.getElementById('mobilePanel');
+  const mobileBackdrop = document.getElementById('mobileBackdrop');
+  function setMenu(open){
+    mobilePanel.classList.toggle('open', open);
+    mobileBackdrop.classList.toggle('open', open);
+    navToggle.setAttribute('aria-expanded', open);
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
+  navToggle.addEventListener('click', () => {
+    setMenu(!mobilePanel.classList.contains('open'));
+  });
+  mobileBackdrop.addEventListener('click', () => setMenu(false));
+  mobilePanel.querySelectorAll('a').forEach(a => {
+    a.addEventListener('click', () => setMenu(false));
+  });
+  document.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape') setMenu(false);
+  });
+
+  // Altitude progress bar — fills across the top as you scroll through the page
+  const progressFill = document.getElementById('progressFill');
+  function updateProgress(){
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = max > 0 ? Math.min(window.scrollY / max, 1) * 100 : 0;
+    progressFill.style.width = pct + '%';
+  }
+  updateProgress();
+  window.addEventListener('scroll', updateProgress, { passive: true });
+
+  // Parallax mountain range drifts at different speeds behind the page — skipped under reduced motion
+  const prefersReducedRange = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rangeLayers = document.querySelectorAll('.range svg');
+  if(!prefersReducedRange && rangeLayers.length){
+    const speeds = [0.02, 0.045, 0.07];
+    function updateRange(){
+      const y = window.scrollY;
+      rangeLayers.forEach((el, i) => {
+        el.style.transform = `translateX(-50%) translateY(-${y * speeds[i]}px)`;
+      });
+    }
+    updateRange();
+    window.addEventListener('scroll', updateRange, { passive: true });
+  }
+
+  // Section progress rail — highlights the section you're in, scrolls to it on click, matching altitude labels
+  const railItems = document.querySelectorAll('.rail-item');
+  if(railItems.length){
+    railItems.forEach(item => {
+      item.addEventListener('click', () => {
+        const targetSel = item.getAttribute('data-target');
+        const targetEl = document.querySelector(targetSel);
+        if(targetEl) targetEl.scrollIntoView({ behavior: prefersReducedRange ? 'auto' : 'smooth' });
+      });
+    });
+    const railMap = { services:'services', results:'results', pricing:'pricing', contact:'contact' };
+    const railSections = Object.keys(railMap).map(id => document.getElementById(id)).filter(Boolean);
+    if('IntersectionObserver' in window && railSections.length){
+      const railIO = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if(entry.isIntersecting){
+            const id = entry.target.id;
+            railItems.forEach(item => {
+              item.classList.toggle('active', item.getAttribute('data-target') === '#' + id);
+            });
+          }
+        });
+      }, { rootMargin: '-45% 0px -45% 0px' });
+      railSections.forEach(sec => railIO.observe(sec));
+    }
+  }
+
+  // Dark-background sections (hero, contact) get a body flag so fixed UI (rail labels) can adapt its styling
+  const darkSections = [document.querySelector('.hero'), document.getElementById('contact')].filter(Boolean);
+  if('IntersectionObserver' in window && darkSections.length){
+    const darkIO = new IntersectionObserver((entries) => {
+      const anyDarkVisible = entries.some(e => e.isIntersecting) ||
+        darkSections.some(sec => {
+          const r = sec.getBoundingClientRect();
+          return r.top < window.innerHeight * 0.5 && r.bottom > window.innerHeight * 0.5;
+        });
+      document.body.classList.toggle('on-dark', anyDarkVisible);
+    }, { threshold: 0.5 });
+    darkSections.forEach(sec => darkIO.observe(sec));
+  }
+
+  // Back-to-summit button — appears once you've scrolled past the hero
+  const toTop = document.getElementById('toTop');
+  function updateToTop(){
+    toTop.classList.toggle('visible', window.scrollY > window.innerHeight * 0.6);
+  }
+  updateToTop();
+  window.addEventListener('scroll', updateToTop, { passive: true });
+  const prefersReducedTop = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  toTop.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: prefersReducedTop ? 'auto' : 'smooth' });
+  });
+
+  // Animated count-up for hero stats, triggered once when they scroll into view
+  const countEls = document.querySelectorAll('[data-count]');
+  if(countEls.length){
+    const countIO = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if(!entry.isIntersecting) return;
+        const el = entry.target;
+        countIO.unobserve(el);
+        const target = parseFloat(el.dataset.target);
+        const decimals = parseInt(el.dataset.decimals || '0', 10);
+        const suffix = el.dataset.suffix || '';
+        const duration = 1100;
+        const start = performance.now();
+        function frame(now){
+          const p = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const val = target * eased;
+          el.textContent = val.toFixed(decimals) + suffix;
+          if(p < 1) requestAnimationFrame(frame);
+          else el.textContent = target.toFixed(decimals) + suffix;
+        }
+        requestAnimationFrame(frame);
+      });
+    }, { threshold: 0.6 });
+    countEls.forEach(el => countIO.observe(el));
+  }
+
+  // Subtle scroll-reveal, skipped entirely if the person prefers reduced motion
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(!prefersReduced && 'IntersectionObserver' in window){
+    const revealEls = document.querySelectorAll('.service-card, .result-card, .price-card');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if(entry.isIntersecting){
+          entry.target.classList.add('in-view');
+          io.unobserve(entry.target);
+        }
+      });
+    }, {threshold:0.15, rootMargin:'0px 0px -40px 0px'});
+    revealEls.forEach(el => { el.classList.add('reveal'); io.observe(el); });
+  }
+
+  // 3D tilt + hero parallax — only for devices with a real mouse, and only if motion is welcome
+  const canHover = window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  if(!prefersReduced && canHover){
+
+    // Mouse-follow 3D tilt on service, testimonial, and pricing cards
+    function addTilt(el, strength, lift){
+      el.addEventListener('mousemove', (e) => {
+        const r = el.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width;
+        const py = (e.clientY - r.top) / r.height;
+        const rx = (0.5 - py) * strength;
+        const ry = (px - 0.5) * strength;
+        el.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-${lift}px)`;
+      });
+      el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+    }
+    document.querySelectorAll('.service-card').forEach(el => addTilt(el, 6, 3));
+    document.querySelectorAll('.result-card').forEach(el => addTilt(el, 7, 3));
+    document.querySelectorAll('.price-card').forEach(el => addTilt(el, 5, 4));
+
+    // Magnetic buttons — the button nudges toward the cursor within its own bounds, then springs back
+    function addMagnetic(el, strength){
+      el.addEventListener('mousemove', (e) => {
+        const r = el.getBoundingClientRect();
+        const mx = (e.clientX - r.left - r.width / 2) * strength;
+        const my = (e.clientY - r.top - r.height / 2) * strength;
+        el.style.transform = `translate(${mx}px, ${my}px)`;
+      });
+      el.addEventListener('mouseleave', () => { el.style.transform = ''; });
+    }
+    document.querySelectorAll('.btn-primary, .btn-ghost, .btn-outline').forEach(el => addMagnetic(el, 0.28));
+
+    // Elevation graph tilts gently with cursor position, like shifting your viewpoint on the range
+    const heroEl = document.querySelector('.hero');
+    const elevationEl = document.querySelector('.elevation-layer');
+    if(heroEl && elevationEl){
+      heroEl.addEventListener('mousemove', (e) => {
+        const r = heroEl.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width;
+        const py = (e.clientY - r.top) / r.height;
+        const rx = (py - 0.5) * 6;
+        const ry = (px - 0.5) * -8;
+        elevationEl.style.transform = `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      });
+      heroEl.addEventListener('mouseleave', () => { elevationEl.style.transform = ''; });
+    }
+
+    // Custom cursor: a dot that tracks exactly, a compass needle that points the way you're moving,
+    // and an altitude readout that counts down from the summit (top) to basecamp (footer) as you scroll.
+    document.documentElement.classList.add('custom-cursor');
+    const dot = document.getElementById('cursorDot');
+    const compass = document.getElementById('cursorCompass');
+    const alt = document.getElementById('cursorAlt');
+
+    let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+    let compassX = mouseX, compassY = mouseY;
+    let lastX = mouseX, lastY = mouseY;
+    let heading = 0, targetHeading = 0;
+
+    function place(el, x, y, extra){
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)${extra || ''}`;
+    }
+    place(dot, mouseX, mouseY, ' translate(-50%,-50%)');
+    place(compass, compassX, compassY, ' translate(-50%,-50%) rotate(0deg)');
+    place(alt, mouseX, mouseY, ' translate(14px, 14px)');
+
+    window.addEventListener('mousemove', (e) => {
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      if(Math.hypot(dx, dy) > 3){
+        targetHeading = Math.atan2(dy, dx) * (180 / Math.PI) + 90;
+      }
+      lastX = e.clientX; lastY = e.clientY;
+      mouseX = e.clientX; mouseY = e.clientY;
+      place(dot, mouseX, mouseY, ' translate(-50%,-50%)');
+      place(alt, mouseX, mouseY, ' translate(14px, 14px)');
+    });
+
+    function tick(){
+      compassX += (mouseX - compassX) * 0.18;
+      compassY += (mouseY - compassY) * 0.18;
+      // shortest-path rotation so the needle never spins the long way round
+      let diff = ((targetHeading - heading + 540) % 360) - 180;
+      heading += diff * 0.15;
+      place(compass, compassX, compassY, ` translate(-50%,-50%) rotate(${heading}deg)`);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // Altitude counts down from the hero (summit) to the footer (basecamp)
+    const SUMMIT_M = 4200;
+    function updateAltitude(){
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
+      const m = Math.round((SUMMIT_M * (1 - pct)) / 10) * 10;
+      alt.textContent = m <= 0 ? 'Basecamp \u2014 0 m' : m.toLocaleString() + ' m';
+    }
+    updateAltitude();
+    window.addEventListener('scroll', updateAltitude, { passive: true });
+
+    document.addEventListener('mouseleave', () => {
+      [dot, compass, alt].forEach(el => el.classList.add('cursor-hidden'));
+    });
+    document.addEventListener('mouseenter', () => {
+      [dot, compass, alt].forEach(el => el.classList.remove('cursor-hidden'));
+    });
+
+    // Compass grows over anything clickable; whole cursor hides over text fields so the native I-beam shows
+    document.querySelectorAll('a, button, input, textarea, select, .service-card, .result-card, .price-card').forEach(el => {
+      const isText = el.matches('input, textarea, select');
+      el.addEventListener('mouseenter', () => {
+        if(isText){ [dot, compass, alt].forEach(e => e.classList.add('cursor-hidden')); }
+        else { compass.classList.add('cursor-hover'); }
+      });
+      el.addEventListener('mouseleave', () => {
+        if(isText){ [dot, compass, alt].forEach(e => e.classList.remove('cursor-hidden')); }
+        compass.classList.remove('cursor-hover');
+      });
+    });
+  }
+</script>
+
+</body>
+</html>
